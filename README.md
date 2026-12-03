@@ -6,7 +6,7 @@
 
 | | 内容 |
 |---|---|
-| [`lectures/`](lectures/) | **講義**:アナログ信号処理と回路のブロックを、Arduino と Python のノートブックで、実機で測りながら学ぶ。増幅、フィルタ、時間の処理、非線形、信号源と変調、演算の 0〜7 章。回路がわからない人はここから |
+| [`lectures/`](lectures/) | **講義**:アナログ信号処理と回路のブロックを、Arduino と Python のノートブックで、実機で測りながら学ぶ。増幅、フィルタ、時間の処理、非線形、信号源と変調、演算、受動回路の 0〜8 章。回路がわからない人はここから |
 | [`projects/`](projects/) | 作例:センサーとモジュールで作るもの(準備中、英語) |
 
 モジュールの API の例(デモ)は、Arduino のライブラリ [analog-mimic-arduino](https://github.com/tkgktyk/analog-mimic-arduino) の `examples/` にあります。
@@ -27,7 +27,7 @@ Lectures and projects with the [Analog Mimic](https://github.com/tkgktyk/analog-
 
 | | Contents |
 |---|---|
-| [`lectures/`](lectures/) | **Lectures** (in Japanese): analog signal processing and circuit blocks, measured on hardware with an Arduino and Python notebooks. Chapters 0 - 7: amplifiers, filters, time, nonlinear circuits, sources and modulators, computation |
+| [`lectures/`](lectures/) | **Lectures** (in Japanese): analog signal processing and circuit blocks, measured on hardware with an Arduino and Python notebooks. Chapters 0 - 8: amplifiers, filters, time, nonlinear circuits, sources and modulators, computation, passive circuits |
 | [`projects/`](projects/) | Projects: things to build with sensors and the module (coming soon) |
 
 API examples (demos) of the module are in the `examples/` of the Arduino library [analog-mimic-arduino](https://github.com/tkgktyk/analog-mimic-arduino).

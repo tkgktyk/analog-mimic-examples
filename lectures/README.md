@@ -3,7 +3,7 @@
 Arduino UNO R4 を**測定器**(信号発生器と 2ch のオシロ)にして、Mimic に信号を入れ、入力と出力を Python のノートブックでグラフにしながら学びます。
 機材がなくても、GitHub でノートブックを開けば説明と結果のグラフを読めます。
 
-> Mimic のすべてのモードの講義がそろっています(0〜7 章)。Mimic を 2 台以上つなぐ講義は、これから足していきます。
+> Mimic のすべてのモードの講義がそろっています(0〜7 章)。8 章では、受動回路(R、C、L だけの回路)を Mimic の設定で表します。Mimic を 2 台以上つなぐ講義は、これから足していきます。
 
 ## 必要なもの
 
@@ -75,5 +75,6 @@ jupyter lab
 | [5 非線形の回路](05_nonlinear/) | [5-1 比較器とシュミットトリガ](05_nonlinear/01_comparator.ipynb)、[5-2 ウィンドウ比較器](05_nonlinear/02_window.ipynb)、[5-3 クリッパ](05_nonlinear/03_clipper.ipynb)、[5-4 整流回路](05_nonlinear/04_rectifier.ipynb)、[5-5 ピークホールドとエンベロープ](05_nonlinear/05_peak_envelope.ipynb) |
 | [6 信号源と変調](06_source/) | [6-1 発振器と定電圧](06_source/01_oscillator.ipynb)、[6-2 VCO(電圧制御発振器)](06_source/02_vco.ipynb)、[6-3 ノイズ(雑音)](06_source/03_noise.ipynb)、[6-4 AM とリング変調](06_source/04_modulator.ipynb)、[6-5 PWM と V/F 変換](06_source/05_pwm_vf.ipynb) |
 | [7 演算する回路](07_math/) | [7-1 対数アンプと逆対数アンプ](07_math/01_log.ipynb)、[7-2 二乗回路と平方根回路](07_math/02_square.ipynb)、[7-3 実効値(True RMS)](07_math/03_rms.ipynb) |
+| [8 受動回路](08_passive/) | [8-1 分圧と信号のグランド](08_passive/01_divider.ipynb)、[8-2 RC はしご回路と負荷効果](08_passive/02_ladder.ipynb)、[8-3 RLC 直列回路](08_passive/03_rlc.ipynb) |
 
 最初に 0 章(0-0、0-1)をやってください。
