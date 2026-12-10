@@ -1,6 +1,7 @@
-# Projects
+# 作例
 
-Things to build with the Analog Mimic module and sensors. Each project has its own folder
-with `README.md`, `schematic.py` / `schematic.svg` and the sketch (`.ino`).
+Analog Mimic のモジュールを使って、実際に何かを作る例です。作例ごとのフォルダに、説明(`README.md`)、配線図(`schematic.py` / `schematic.svg`)、スケッチ(`.ino`)があります。本文は日本語、スケッチのコメントは英語です。
 
-> Work in progress.
+| 作例 | 内容 | 使う信号 |
+|---|---|---|
+| [アナログ Lチカ](analog_blink/) | アナログの電圧で LED を光らせる。波形で光り方が変わる | 定電圧、発振器、ノイズ |
