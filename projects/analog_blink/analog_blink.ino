@@ -10,6 +10,8 @@
 //
 // Wiring: UNO R4 5V, GND, SDA, SCL to VCC, GND, SDA, SCL of the module.
 // LED: AOUT -> 510 ohm -> LED (anode) -> GND (red LED, about 1.8 V forward voltage).
+// The output of the module has a 470 ohm series resistor for protection: with the 510 ohm
+// the current is at most about 2.6 mA.
 // The levels below assume VDD = 5 V (with USB power they are a few percent lower).
 
 #include <Wire.h>
