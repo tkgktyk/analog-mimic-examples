@@ -280,3 +280,19 @@ def test_math_modes(fake):
     lab.mimic.dead_zone(3.0, 2.0)                     # Vref + (x - 3.0) above 3.0 V
     t, ch1, ch2 = lab.scope.capture(2000)
     assert abs(ch2.max() - 3.0) < 0.01 and abs(ch2.min() - 2.0) < 0.01
+
+
+def test_mimics_by_address(fake):
+    lab = MimicLab()
+    dev = fake[-1]
+    assert lab.found_mimics == [0x40]
+    assert lab.mimic is lab.mimics[0x40]
+    lab.mimics[0x41].pga(2.0)
+    assert dev.last_mimic_prefix == "mimic@1"
+    lab.mimics[0x43].bypass()
+    assert dev.last_mimic_prefix == "mimic@3"
+    lab.mimic.bypass()
+    assert dev.last_mimic_prefix == "mimic"
+    with pytest.raises(KeyError):
+        lab.mimics[0x44]
+    lab.close()

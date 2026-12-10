@@ -21,6 +21,7 @@ from .analysis import fit_sine
 from .plot import Monitor
 
 PROTOCOL = 1
+MIMIC_ADDRESSES = (0x40, 0x41, 0x42, 0x43)   # I2C addresses of the modules (A1 / A0 jumpers)
 ARDUINO_VID = 0x2341
 
 
@@ -78,7 +79,11 @@ def _keys(text: str, first: str = "name") -> dict:
 
 
 class MimicLab:
-    """The instrument: function generator (fg), 2-channel scope (scope) and the module (mimic).
+    """The instrument: function generator (fg), 2-channel scope (scope) and the modules.
+
+    The modules on the I2C bus of the Arduino are lab.mimics[0x40] - lab.mimics[0x43]
+    (A1 / A0 jumpers); lab.mimic is lab.mimics[0x40] (the lectures use one module). Each
+    Arduino is one MimicLab: with two, give the ports, e.g. MimicLab("COM4") and MimicLab("COM5").
 
     Args:
         port: Serial port (e.g. "COM5" or "/dev/ttyACM0"). None finds the Arduino.
@@ -108,7 +113,15 @@ class MimicLab:
         self.max_points = int(self.info.get("maxpts", 4000))
         self.fg = FunctionGenerator(self)
         self.scope = Scope(self)
-        self.mimic = Mimic(self)
+        # The modules on the I2C bus of this Arduino, by address (A1 / A0 jumpers: 0x40 - 0x43).
+        # 0x41 - 0x43 need the sketch MimicLab 0.1.6 or later. Using an address with no module
+        # raises MimicLabError ("module not found").
+        self.mimics = {a: Mimic(self, a) for a in MIMIC_ADDRESSES}
+        # The same object as mimics[0x40], kept for the lectures (one module)
+        self.mimic = self.mimics[0x40]
+        # Addresses of the modules the sketch found ("mimics=40,41"; sketch 0.1.6 or later)
+        found = str(self.info.get("mimics", "40" if self.info.get("mimic") != "none" else "none"))
+        self.found_mimics = [] if found == "none" else [int(a, 16) for a in found.split(",")]
 
     def _connect(self) -> dict:
         # The board may restart when the port opens (UNO R4 WiFi): try "id" for a few seconds
@@ -340,12 +353,17 @@ class Mimic:
     Polarity: "pos" or "neg".
     """
 
-    def __init__(self, lab: MimicLab):
+    def __init__(self, lab: MimicLab, address: int = 0x40):
+        if address not in MIMIC_ADDRESSES:
+            raise ValueError("address must be 0x40 - 0x43")
         self._lab = lab
+        self.address = address
+        # "mimic" for 0x40 (every sketch), "mimic@<n>" for the others (sketch 0.1.6 or later)
+        self._prefix = "mimic" if address == 0x40 else f"mimic@{address - 0x40}"
 
     def call(self, method: str, *args) -> str:
         """Calls a library method by name and returns its reply ("" for setters)."""
-        return self._lab.command(" ".join(["mimic", method, *(_arg(a) for a in args)]))
+        return self._lab.command(" ".join([self._prefix, method, *(_arg(a) for a in args)]))
 
     def __getattr__(self, name: str):
         if name.startswith(("set", "get")):

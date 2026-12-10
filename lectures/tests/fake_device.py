@@ -82,7 +82,9 @@ class FakeSerial:
             return self.fg_line()
         if cmd == "scope":
             return self.capture(int(t[2]), int(t[3]) if len(t) > 3 else 1)
-        if cmd == "mimic":
+        if cmd == "mimic" or cmd.startswith("mimic@"):
+            # The fake has one module; every address controls it (enough for the notebooks)
+            self.last_mimic_prefix = cmd
             m = t[1].lower()
             if m == "list":
                 return b"# setFilter1stLPF (1 args)\n# getStatus getInputVolts\nok\n"

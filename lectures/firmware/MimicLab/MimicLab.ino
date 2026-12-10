@@ -10,6 +10,7 @@
  *   id
  *   fg sine 100 1.0
  *   mimic setFilter1stLPF 100
+ *   mimic@1 setPGA 2          (the module at 0x41)
  *   scope capture 2000 1
  * Type "help" in the serial monitor for the list. See lectures/README.md for the wiring.
  *
@@ -29,7 +30,7 @@
 
 // ---- Settings -------------------------------------------------------------------------
 
-constexpr char VERSION[] = "0.1.5";
+constexpr char VERSION[] = "0.1.6";
 constexpr int PROTOCOL = 1;
 constexpr uint32_t BAUD = 1000000;   // ignored by the UNO R4 Minima (native USB); used by the WiFi
 constexpr float TICK_HZ = 20000.0f;  // DAC update and ADC sampling rate
@@ -43,8 +44,13 @@ constexpr uint16_t MAX_POINTS = 2000;
 
 volatile uint16_t *const DAC_DATA = (uint16_t *)0x4005E000;  // DAC12 DADR0 (pin A0)
 
-MimicExperimental<Mimic0x> mimic(MIMIC_VDD_5V);  // Mimic0x plus the experimental modes
-bool mimicReady = false;
+// Mimic0x plus the experimental modes. Up to four modules: I2C 0x40 - 0x43 (A1 / A0 jumpers).
+// "mimic ..." controls the one at 0x40, "mimic@<n> ..." the one at 0x40 + n.
+using MimicModule = MimicExperimental<Mimic0x>;
+MimicModule mimic0(MIMIC_VDD_5V, 0), mimic1(MIMIC_VDD_5V, 1), mimic2(MIMIC_VDD_5V, 2), mimic3(MIMIC_VDD_5V, 3);
+MimicModule *const MIMICS[4] = { &mimic0, &mimic1, &mimic2, &mimic3 };
+bool mimicReady[4] = { false, false, false, false };
+MimicModule *cur = &mimic0;  // the module of the current command
 
 // ---- Function generator (DDS) -----------------------------------------------------------
 
@@ -185,8 +191,8 @@ bool beginMimic() {
   Wire.begin();
   wireStarted = true;
   delay(10);
-  mimicReady = mimic.begin();
-  return mimicReady;
+  for (int i = 0; i < 4; i++) mimicReady[i] = MIMICS[i]->begin();
+  return mimicReady[0];
 }
 
 // ---- Commands -------------------------------------------------------------------------
@@ -224,10 +230,20 @@ void fail(const char *s) { Serial.print("err "); Serial.print(s); Serial.print('
 
 void cmdId() {
   char date[12] = "none";
-  if (mimicReady) snprintf(date, sizeof(date), "%08lx", (unsigned long)mimic.getBuildDate());
+  if (mimicReady[0]) snprintf(date, sizeof(date), "%08lx", (unsigned long)mimic0.getBuildDate());
   snprintf(out, sizeof(out), "ok MimicLab proto=%d ver=%s fs=%lu dac=%d adc=%d maxpts=%u mimic=%s",
            PROTOCOL, VERSION, (unsigned long)TICK_HZ, DAC_BITS, ADC_BITS, (unsigned)MAX_POINTS, date);
   Serial.print(out);
+  // Addresses of the modules found: mimics=40,41 (or none)
+  Serial.print(" mimics=");
+  bool any = false;
+  for (int i = 0; i < 4; i++) {
+    if (!mimicReady[i]) continue;
+    if (any) Serial.print(',');
+    Serial.print(0x40 + i, HEX);
+    any = true;
+  }
+  if (!any) Serial.print("none");
   printKey("vref", VREF_V, 3);
   Serial.print('\n');
 }
@@ -243,6 +259,7 @@ void cmdHelp() {
     "# mimic begin                          connect to the module again\n"
     "# mimic list                           methods of the library\n"
     "# mimic <method> [args...]             e.g. mimic setFilter1stLPF 100\n"
+    "# mimic@<n> <method> [args...]         the module at 0x40 + n (n = 0 - 3 or 0x40 - 0x43)\n"
     "#                                      args: numbers, pos / neg, on / off\n");
   reply(nullptr);
 }
@@ -363,62 +380,74 @@ struct MimicMethod {
 #define U16(x) ((uint16_t)lroundf(x))
 const MimicMethod MIMIC_METHODS[] = {
   // Global settings
-  { "setOutputOpen", 1, 1, [](const float *a, int) { mimic.setOutputOpen(a[0] != 0); } },
-  { "setOutputInverted", 1, 1, [](const float *a, int) { mimic.setOutputInverted(a[0] != 0); } },
-  { "setDecimation", 1, 1, [](const float *a, int) { mimic.setDecimation(U8(a[0])); } },
-  { "setOutputOffset", 1, 1, [](const float *a, int) { mimic.setOutputOffset(a[0]); } },
-  { "setVref", 1, 1, [](const float *a, int) { mimic.setVref(a[0]); } },
+  { "setOutputOpen", 1, 1, [](const float *a, int) { cur->setOutputOpen(a[0] != 0); } },
+  { "setOutputInverted", 1, 1, [](const float *a, int) { cur->setOutputInverted(a[0] != 0); } },
+  { "setDecimation", 1, 1, [](const float *a, int) { cur->setDecimation(U8(a[0])); } },
+  { "setOutputOffset", 1, 1, [](const float *a, int) { cur->setOutputOffset(a[0]); } },
+  { "setVref", 1, 1, [](const float *a, int) { cur->setVref(a[0]); } },
   // Modes released in the library
-  { "setBypassDSP", 0, 0, [](const float *, int) { mimic.setBypassDSP(); } },
-  { "setPGA", 1, 1, [](const float *a, int) { mimic.setPGA(a[0]); } },
-  { "setFilter1stLPF", 1, 1, [](const float *a, int) { mimic.setFilter1stLPF(a[0]); } },
-  { "setFilter1stHPF", 1, 1, [](const float *a, int) { mimic.setFilter1stHPF(a[0]); } },
-  { "setFilter1stAPF", 1, 1, [](const float *a, int) { mimic.setFilter1stAPF(a[0]); } },
-  { "setFilterBiquadUnity", 0, 0, [](const float *, int) { mimic.setFilterBiquadUnity(); } },
-  { "setFilterBiquadLPF", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setFilterBiquadLPF(a[0], a[1]) : mimic.setFilterBiquadLPF(a[0]); } },
-  { "setFilterBiquadHPF", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setFilterBiquadHPF(a[0], a[1]) : mimic.setFilterBiquadHPF(a[0]); } },
-  { "setFilterBiquadBPF", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setFilterBiquadBPF(a[0], a[1]) : mimic.setFilterBiquadBPF(a[0]); } },
-  { "setFilterBiquadNotch", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setFilterBiquadNotch(a[0], a[1]) : mimic.setFilterBiquadNotch(a[0]); } },
-  { "setFilterBiquadAPF", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setFilterBiquadAPF(a[0], a[1]) : mimic.setFilterBiquadAPF(a[0]); } },
-  { "setComparatorWindow", 2, 2, [](const float *a, int) { mimic.setComparatorWindow(a[0], a[1]); } },
-  { "setComparatorSchmitt", 2, 2, [](const float *a, int) { mimic.setComparatorSchmitt(a[0], a[1]); } },
-  { "setEnvelopeFollower", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setEnvelopeFollower(a[0], U8(a[1])) : mimic.setEnvelopeFollower(a[0]); } },
-  { "setPeakHold", 0, 1, [](const float *a, int n) { n > 0 ? mimic.setPeakHold(U8(a[0])) : mimic.setPeakHold(); } },
-  { "setClipper", 2, 2, [](const float *a, int) { mimic.setClipper(a[0], a[1]); } },
-  { "setSoftClipper", 2, 2, [](const float *a, int) { mimic.setSoftClipper(a[0], a[1]); } },
-  { "setConstantVoltage", 1, 1, [](const float *a, int) { mimic.setConstantVoltage(a[0]); } },
-  { "setIntegrator", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setIntegrator(a[0], a[1]) : mimic.setIntegrator(a[0]); } },
-  { "setDifferentiator", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setDifferentiator(a[0], a[1]) : mimic.setDifferentiator(a[0]); } },
-  { "setRectifierHalf", 0, 1, [](const float *a, int n) { n > 0 ? mimic.setRectifierHalf(U8(a[0])) : mimic.setRectifierHalf(); } },
-  { "setRectifierFull", 0, 1, [](const float *a, int n) { n > 0 ? mimic.setRectifierFull(U8(a[0])) : mimic.setRectifierFull(); } },
+  { "setBypassDSP", 0, 0, [](const float *, int) { cur->setBypassDSP(); } },
+  { "setPGA", 1, 1, [](const float *a, int) { cur->setPGA(a[0]); } },
+  { "setFilter1stLPF", 1, 1, [](const float *a, int) { cur->setFilter1stLPF(a[0]); } },
+  { "setFilter1stHPF", 1, 1, [](const float *a, int) { cur->setFilter1stHPF(a[0]); } },
+  { "setFilter1stAPF", 1, 1, [](const float *a, int) { cur->setFilter1stAPF(a[0]); } },
+  { "setFilterBiquadUnity", 0, 0, [](const float *, int) { cur->setFilterBiquadUnity(); } },
+  { "setFilterBiquadLPF", 1, 2, [](const float *a, int n) { n > 1 ? cur->setFilterBiquadLPF(a[0], a[1]) : cur->setFilterBiquadLPF(a[0]); } },
+  { "setFilterBiquadHPF", 1, 2, [](const float *a, int n) { n > 1 ? cur->setFilterBiquadHPF(a[0], a[1]) : cur->setFilterBiquadHPF(a[0]); } },
+  { "setFilterBiquadBPF", 1, 2, [](const float *a, int n) { n > 1 ? cur->setFilterBiquadBPF(a[0], a[1]) : cur->setFilterBiquadBPF(a[0]); } },
+  { "setFilterBiquadNotch", 1, 2, [](const float *a, int n) { n > 1 ? cur->setFilterBiquadNotch(a[0], a[1]) : cur->setFilterBiquadNotch(a[0]); } },
+  { "setFilterBiquadAPF", 1, 2, [](const float *a, int n) { n > 1 ? cur->setFilterBiquadAPF(a[0], a[1]) : cur->setFilterBiquadAPF(a[0]); } },
+  { "setComparatorWindow", 2, 2, [](const float *a, int) { cur->setComparatorWindow(a[0], a[1]); } },
+  { "setComparatorSchmitt", 2, 2, [](const float *a, int) { cur->setComparatorSchmitt(a[0], a[1]); } },
+  { "setEnvelopeFollower", 1, 2, [](const float *a, int n) { n > 1 ? cur->setEnvelopeFollower(a[0], U8(a[1])) : cur->setEnvelopeFollower(a[0]); } },
+  { "setPeakHold", 0, 1, [](const float *a, int n) { n > 0 ? cur->setPeakHold(U8(a[0])) : cur->setPeakHold(); } },
+  { "setClipper", 2, 2, [](const float *a, int) { cur->setClipper(a[0], a[1]); } },
+  { "setSoftClipper", 2, 2, [](const float *a, int) { cur->setSoftClipper(a[0], a[1]); } },
+  { "setConstantVoltage", 1, 1, [](const float *a, int) { cur->setConstantVoltage(a[0]); } },
+  { "setIntegrator", 1, 2, [](const float *a, int n) { n > 1 ? cur->setIntegrator(a[0], a[1]) : cur->setIntegrator(a[0]); } },
+  { "setDifferentiator", 1, 2, [](const float *a, int n) { n > 1 ? cur->setDifferentiator(a[0], a[1]) : cur->setDifferentiator(a[0]); } },
+  { "setRectifierHalf", 0, 1, [](const float *a, int n) { n > 0 ? cur->setRectifierHalf(U8(a[0])) : cur->setRectifierHalf(); } },
+  { "setRectifierFull", 0, 1, [](const float *a, int n) { n > 0 ? cur->setRectifierFull(U8(a[0])) : cur->setRectifierFull(); } },
   // Time: sample & hold, slew rate, delay (experimental in the library 0.2)
-  { "setSampleAndHold", 1, 1, [](const float *a, int) { mimic.setSampleAndHold(a[0]); } },
-  { "setTrackAndHold", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setTrackAndHold(a[0], a[1]) : mimic.setTrackAndHold(a[0]); } },
-  { "setSlewRateLimiter", 1, 1, [](const float *a, int) { mimic.setSlewRateLimiter(a[0]); } },
-  { "setDigitalDelay", 1, 1, [](const float *a, int) { mimic.setDigitalDelay(U16(a[0])); } },
+  { "setSampleAndHold", 1, 1, [](const float *a, int) { cur->setSampleAndHold(a[0]); } },
+  { "setTrackAndHold", 1, 2, [](const float *a, int n) { n > 1 ? cur->setTrackAndHold(a[0], a[1]) : cur->setTrackAndHold(a[0]); } },
+  { "setSlewRateLimiter", 1, 1, [](const float *a, int) { cur->setSlewRateLimiter(a[0]); } },
+  { "setDigitalDelay", 1, 1, [](const float *a, int) { cur->setDigitalDelay(U16(a[0])); } },
   // Signal sources and modulators (experimental in the library 0.2)
-  { "setOscillator", 2, 3, [](const float *a, int n) { n > 2 ? mimic.setOscillator(a[0], a[1], U8(a[2])) : mimic.setOscillator(a[0], a[1]); } },
-  { "setVco", 3, 4, [](const float *a, int n) { n > 3 ? mimic.setVco(a[0], a[1], a[2], U8(a[3])) : mimic.setVco(a[0], a[1], a[2]); } },
-  { "setAmModulator", 3, 4, [](const float *a, int n) { n > 3 ? mimic.setAmModulator(a[0], a[1], a[2], U8(a[3])) : mimic.setAmModulator(a[0], a[1], a[2]); } },
+  { "setOscillator", 2, 3, [](const float *a, int n) { n > 2 ? cur->setOscillator(a[0], a[1], U8(a[2])) : cur->setOscillator(a[0], a[1]); } },
+  { "setVco", 3, 4, [](const float *a, int n) { n > 3 ? cur->setVco(a[0], a[1], a[2], U8(a[3])) : cur->setVco(a[0], a[1], a[2]); } },
+  { "setAmModulator", 3, 4, [](const float *a, int n) { n > 3 ? cur->setAmModulator(a[0], a[1], a[2], U8(a[3])) : cur->setAmModulator(a[0], a[1], a[2]); } },
   { "setRingModulator", 1, 3, [](const float *a, int n) {
-      if (n > 2) mimic.setRingModulator(a[0], a[1], U8(a[2]));
-      else if (n > 1) mimic.setRingModulator(a[0], a[1]);
-      else mimic.setRingModulator(a[0]); } },
-  { "setPwmModulator", 2, 3, [](const float *a, int n) { n > 2 ? mimic.setPwmModulator(a[0], a[1], U8(a[2])) : mimic.setPwmModulator(a[0], a[1]); } },
-  { "setVfConverter", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setVfConverter(a[0], a[1]) : mimic.setVfConverter(a[0]); } },
-  { "setNoise", 1, 2, [](const float *a, int n) { n > 1 ? mimic.setNoise(a[0], U8(a[1])) : mimic.setNoise(a[0]); } },
+      if (n > 2) cur->setRingModulator(a[0], a[1], U8(a[2]));
+      else if (n > 1) cur->setRingModulator(a[0], a[1]);
+      else cur->setRingModulator(a[0]); } },
+  { "setPwmModulator", 2, 3, [](const float *a, int n) { n > 2 ? cur->setPwmModulator(a[0], a[1], U8(a[2])) : cur->setPwmModulator(a[0], a[1]); } },
+  { "setVfConverter", 1, 2, [](const float *a, int n) { n > 1 ? cur->setVfConverter(a[0], a[1]) : cur->setVfConverter(a[0]); } },
+  { "setNoise", 1, 2, [](const float *a, int n) { n > 1 ? cur->setNoise(a[0], U8(a[1])) : cur->setNoise(a[0]); } },
   // Nonlinear: logarithm, multiplier, true RMS, dead zone (experimental in the library 0.2)
-  { "setLog", 0, 2, [](const float *a, int n) { n > 1 ? mimic.setLog(a[0], a[1]) : n > 0 ? mimic.setLog(a[0]) : mimic.setLog(); } },
-  { "setAntilog", 0, 2, [](const float *a, int n) { n > 1 ? mimic.setAntilog(a[0], a[1]) : n > 0 ? mimic.setAntilog(a[0]) : mimic.setAntilog(); } },
-  { "setSquarer", 0, 1, [](const float *a, int n) { n > 0 ? mimic.setSquarer(a[0]) : mimic.setSquarer(); } },
-  { "setSquareRooter", 0, 1, [](const float *a, int n) { n > 0 ? mimic.setSquareRooter(a[0]) : mimic.setSquareRooter(); } },
-  { "setTrueRms", 1, 1, [](const float *a, int) { mimic.setTrueRms(a[0]); } },
-  { "setDeadZone", 2, 2, [](const float *a, int) { mimic.setDeadZone(a[0], a[1]); } },
+  { "setLog", 0, 2, [](const float *a, int n) { n > 1 ? cur->setLog(a[0], a[1]) : n > 0 ? cur->setLog(a[0]) : cur->setLog(); } },
+  { "setAntilog", 0, 2, [](const float *a, int n) { n > 1 ? cur->setAntilog(a[0], a[1]) : n > 0 ? cur->setAntilog(a[0]) : cur->setAntilog(); } },
+  { "setSquarer", 0, 1, [](const float *a, int n) { n > 0 ? cur->setSquarer(a[0]) : cur->setSquarer(); } },
+  { "setSquareRooter", 0, 1, [](const float *a, int n) { n > 0 ? cur->setSquareRooter(a[0]) : cur->setSquareRooter(); } },
+  { "setTrueRms", 1, 1, [](const float *a, int) { cur->setTrueRms(a[0]); } },
+  { "setDeadZone", 2, 2, [](const float *a, int) { cur->setDeadZone(a[0], a[1]); } },
 };
 #undef U8
 #undef U16
 
 void cmdMimic() {
+  // "mimic" = 0x40, "mimic@<n>" = 0x40 + n (n = 0 - 3, or the address 0x40 - 0x43)
+  int idx = 0;
+  const char *at = strchr(tokens[0], '@');
+  if (at) {
+    char *end;
+    long n = strtol(at + 1, &end, 0);
+    if (end == at + 1 || *end != '\0') { fail("address: mimic@<0-3 or 0x40-0x43>"); return; }
+    if (n >= 0x40) n -= 0x40;
+    if (n < 0 || n > 3) { fail("address: mimic@<0-3 or 0x40-0x43>"); return; }
+    idx = (int)n;
+  }
+  cur = MIMICS[idx];
   if (numTokens < 2) { fail("usage: mimic <method> [args...]"); return; }
   const char *m = tokens[1];
   if (!strcasecmp(m, "list")) {
@@ -433,23 +462,24 @@ void cmdMimic() {
     return;
   }
   if (!strcasecmp(m, "begin")) {
-    if (beginMimic()) reply(nullptr); else fail("module not found");
+    beginMimic();
+    if (mimicReady[idx]) reply(nullptr); else fail("module not found");
     return;
   }
-  if (!mimicReady) { fail("module not found (mimic begin to retry)"); return; }
+  if (!mimicReady[idx]) { fail("module not found (mimic begin to retry)"); return; }
 
   // Getters
-  if (!strcasecmp(m, "getStatus")) { snprintf(out, sizeof(out), "%u", mimic.getStatus()); reply(out); return; }
-  if (!strcasecmp(m, "getInputVolts")) { Serial.print("ok "); Serial.print(mimic.getInputVolts(), 5); Serial.print('\n'); return; }
+  if (!strcasecmp(m, "getStatus")) { snprintf(out, sizeof(out), "%u", cur->getStatus()); reply(out); return; }
+  if (!strcasecmp(m, "getInputVolts")) { Serial.print("ok "); Serial.print(cur->getInputVolts(), 5); Serial.print('\n'); return; }
   if (!strcasecmp(m, "getAdcValue")) {
     uint8_t seq;
-    uint16_t v = mimic.getAdcValue(&seq);
+    uint16_t v = cur->getAdcValue(&seq);
     snprintf(out, sizeof(out), "%u %u", v, seq);
     reply(out);
     return;
   }
-  if (!strcasecmp(m, "getBuildDate")) { snprintf(out, sizeof(out), "%08lx", (unsigned long)mimic.getBuildDate()); reply(out); return; }
-  if (!strcasecmp(m, "getUnitId")) { snprintf(out, sizeof(out), "%08lx", (unsigned long)mimic.getUnitId()); reply(out); return; }
+  if (!strcasecmp(m, "getBuildDate")) { snprintf(out, sizeof(out), "%08lx", (unsigned long)cur->getBuildDate()); reply(out); return; }
+  if (!strcasecmp(m, "getUnitId")) { snprintf(out, sizeof(out), "%08lx", (unsigned long)cur->getUnitId()); reply(out); return; }
 
   // Setters
   for (const MimicMethod &mm : MIMIC_METHODS) {
@@ -480,7 +510,7 @@ void execute(char *line) {
   else if (!strcasecmp(c, "help")) cmdHelp();
   else if (!strcasecmp(c, "fg")) cmdFg();
   else if (!strcasecmp(c, "scope")) cmdScope();
-  else if (!strcasecmp(c, "mimic")) cmdMimic();
+  else if (!strncasecmp(c, "mimic", 5) && (c[5] == '\0' || c[5] == '@')) cmdMimic();
   else fail("unknown command (help)");
 }
 
