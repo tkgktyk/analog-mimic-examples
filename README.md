@@ -7,7 +7,7 @@
 | | 内容 |
 |---|---|
 | [`lectures/`](lectures/) | **講義**:アナログ信号処理と回路のブロックを、Arduino と Python のノートブックで、実機で測りながら学ぶ。増幅、フィルタ、時間の処理、非線形、信号源と変調、演算、受動回路の 0〜8 章。回路がわからない人はここから |
-| [`projects/`](projects/) | **作例**:モジュールで実際に何かを作る。アナログ Lチカ |
+| [`projects/`](projects/) | **作例**:モジュールで実際に何かを作る。アナログ Lチカ、森・神力回路のカオス |
 
 モジュールの API の例(デモ)は、Arduino のライブラリ [analog-mimic-arduino](https://github.com/tkgktyk/analog-mimic-arduino) の `examples/` にあります。
 
@@ -28,7 +28,7 @@ Lectures and projects with the [Analog Mimic](https://github.com/tkgktyk/analog-
 | | Contents |
 |---|---|
 | [`lectures/`](lectures/) | **Lectures** (in Japanese): analog signal processing and circuit blocks, measured on hardware with an Arduino and Python notebooks. Chapters 0 - 8: amplifiers, filters, time, nonlinear circuits, sources and modulators, computation, passive circuits |
-| [`projects/`](projects/) | **Projects** (in Japanese): things to build with the module. Analog LED blink |
+| [`projects/`](projects/) | **Projects** (in Japanese): things to build with the module. Analog LED blink, chaos in the Shinriki circuit |
 
 API examples (demos) of the module are in the `examples/` of the Arduino library [analog-mimic-arduino](https://github.com/tkgktyk/analog-mimic-arduino).
 
