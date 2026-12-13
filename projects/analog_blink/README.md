@@ -2,9 +2,9 @@
 
 マイコンの Lチカは、LED を「点ける・消す」の 2 つで光らせます。Analog Mimic では、モジュールが作ったアナログの電圧で LED を光らせるので、波形を変えるだけで、点滅、ふわっとした明暗、ろうそくのようなゆらぎ、と光り方が変わります。
 
-[![アナログ Lチカの動画(X)](thumbnail.jpg)](https://x.com/AnalogMimic/status/2131320037453758772)
+[![アナログ Lチカの動画(YouTube)](thumbnail.jpg)](https://youtu.be/5vawlQeZKwk)
 
-画像をクリックすると、X の投稿で動画を見られます。
+画像をクリックすると、YouTube で動画を見られます。
 
 ## 必要なもの
 
