@@ -6,9 +6,9 @@ Analog Mimic のモジュール 2 台で**負性抵抗**と**コイル**を作�
 
 本物の 1 H のコイルや負性抵抗の回路を用意しなくても、Mimic のモードと抵抗 1 本で、それぞれの素子が作れます。素子を 1 つずつ作って測り(01〜04)、最後に組み合わせます(05)。
 
-[![この作例を作った様子の動画「Physical AI ― ただし Physical は人間」(YouTube)](thumbnail.jpg)](https://youtu.be/3gGIgG8ZvaU)
+[![この作例を作った様子の動画「Physical AI ― ただし Physical は人間」(YouTube)](thumbnail.jpg)](https://youtube.com/shorts/YJowzM_-pf8)
 
-画像をクリックすると、この作例ができるまでの様子(Claude が設計と測定、人間が配線)を YouTube で見られます。
+画像をクリックすると、この作例ができるまでの様子(Claude が設計と測定、人間が配線)をショート動画(44 秒)で見られます。手順を追ったフル版(2 分 14 秒)は[こちら](https://youtu.be/3gGIgG8ZvaU)。
 
 ## 進め方
 
