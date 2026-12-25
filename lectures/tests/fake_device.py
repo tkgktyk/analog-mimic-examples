@@ -74,6 +74,10 @@ class FakeSerial:
             w = t[1].lower()
             if w == "dc":
                 self.wave, self.freq, self.amp, self.offset = "dc", 0.0, 0.0, float(t[2])
+            elif w == "pulse":
+                hi, lo = float(t[3]), float(t[4])
+                self.wave, self.freq, self.amp, self.offset = "pulse", float(t[2]), (hi - lo) / 2, (hi + lo) / 2
+                self.width = float(t[5])
             elif w in ("sine", "square", "triangle"):
                 self.wave, self.freq, self.amp = w, float(t[2]), float(t[3])
                 self.offset = float(t[4]) if len(t) > 4 else VREF / 2
@@ -175,6 +179,8 @@ class FakeSerial:
             s = np.sin(2 * np.pi * ph)
         elif self.wave == "square":
             s = np.where(ph < 0.5, 1.0, -1.0)
+        elif self.wave == "pulse":
+            s = np.where(ph < self.width * self.freq, -1.0, 1.0)
         elif self.wave == "triangle":
             q = (ph + 0.25) % 1.0
             s = np.where(q < 0.5, 4 * q - 1, 3 - 4 * q)

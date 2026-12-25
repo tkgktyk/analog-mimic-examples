@@ -2,7 +2,7 @@
 /**
  * MimicLab: a measuring instrument for the lectures, on an Arduino UNO R4.
  *
- *   - Function generator (FG): sine, square, triangle or DC on the DAC (A0, 12 bit)
+ *   - Function generator (FG): sine, square, triangle, pulse or DC on the DAC (A0, 12 bit)
  *   - 2-channel scope: CH1 = A1 (the module input), CH2 = A2 (the module output), 14 bit
  *   - Control of the Analog Mimic module through the AnalogMimic library
  *
@@ -30,7 +30,7 @@
 
 // ---- Settings -------------------------------------------------------------------------
 
-constexpr char VERSION[] = "0.1.6";
+constexpr char VERSION[] = "0.1.7";
 constexpr int PROTOCOL = 1;
 constexpr uint32_t BAUD = 1000000;   // ignored by the UNO R4 Minima (native USB); used by the WiFi
 constexpr float TICK_HZ = 20000.0f;  // DAC update and ADC sampling rate
@@ -54,8 +54,8 @@ MimicModule *cur = &mimic0;  // the module of the current command
 
 // ---- Function generator (DDS) -----------------------------------------------------------
 
-enum Wave : uint8_t { WAVE_DC = 0, WAVE_SINE, WAVE_SQUARE, WAVE_TRIANGLE };
-const char *const WAVE_NAMES[] = { "dc", "sine", "square", "triangle" };
+enum Wave : uint8_t { WAVE_DC = 0, WAVE_SINE, WAVE_SQUARE, WAVE_TRIANGLE, WAVE_PULSE };
+const char *const WAVE_NAMES[] = { "dc", "sine", "square", "triangle", "pulse" };
 
 constexpr int SINE_BITS = 10;
 int16_t sineTable[1 << SINE_BITS];  // -32767 .. 32767
@@ -65,8 +65,9 @@ volatile uint8_t fgWave = WAVE_DC;
 volatile uint32_t fgIncrement = 0;  // phase increment per tick (2^32 = one period)
 volatile int32_t fgAmpCode = 0;     // peak amplitude in DAC codes
 volatile int32_t fgOffsetCode = 2048;
+volatile uint32_t fgPulsePhase = 0; // pulse: the low part lasts from phase 0 to this phase
 uint32_t fgPhase = 0;
-float fgFreqHz = 0.0f, fgAmpV = 0.0f, fgOffsetV = VREF_V / 2;
+float fgFreqHz = 0.0f, fgAmpV = 0.0f, fgOffsetV = VREF_V / 2, fgWidthS = 0.0f;
 
 // ---- Scope ----------------------------------------------------------------------------
 
@@ -99,6 +100,9 @@ void onTick(timer_callback_args_t *) {
       break;
     case WAVE_SQUARE:  // high in the first half of the period
       s = (fgPhase & 0x80000000u) ? -32767 : 32767;
+      break;
+    case WAVE_PULSE:  // low (offset - amp) for the width from phase 0, then high (a trigger pulse)
+      s = (fgPhase < fgPulsePhase) ? -32767 : 32767;
       break;
     case WAVE_TRIANGLE: {  // centre and rising at phase 0
       uint32_t q = (fgPhase + 0x40000000u) >> 16;  // 0 .. 65535
@@ -253,6 +257,8 @@ void cmdHelp() {
     "# id                                   instrument and module (mimic=none if not found)\n"
     "# fg                                   current FG setting\n"
     "# fg sine|square|triangle <Hz> <Vpeak> [Voffset]   (offset defaults to 2.5 V)\n"
+    "# fg pulse <Hz> <Vhigh> <Vlow> <width s>   low for the width at the start of every period\n"
+    "#                                      (a trigger pulse; the capture with sync starts at it)\n"
     "# fg dc <V>\n"
     "# scope capture <points> [divider] [sync|free]     fs = 20000 / divider;\n"
     "#                                      sync starts at FG phase 0 (default unless dc)\n"
@@ -271,21 +277,39 @@ void reportFg() {
   printKey("freq", fgFreqHz, 6);
   printKey("amp", fgAmpV, 4);
   printKey("offset", fgOffsetV, 4);
+  if (fgWave == WAVE_PULSE) printKey("width", fgWidthS, 6);
   Serial.print('\n');
 }
 
 void cmdFg() {
   if (numTokens == 1) { reportFg(); return; }
   const char *w = tokens[1];
-  float a[3];
+  float a[4];
   for (int i = 2; i < numTokens; i++) {
-    if (i - 2 >= 3 || !parseArg(tokens[i], &a[i - 2])) { fail("bad argument"); return; }
+    if (i - 2 >= 4 || !parseArg(tokens[i], &a[i - 2])) { fail("bad argument"); return; }
   }
   int n = numTokens - 2;
   if (!strcasecmp(w, "dc")) {
     if (n != 1) { fail("usage: fg dc <V>"); return; }
     fgWave = WAVE_DC;
     fgFreqHz = 0; fgAmpV = 0; fgOffsetV = a[0];
+  } else if (!strcasecmp(w, "pulse")) {
+    // fg pulse <Hz> <Vhigh> <Vlow> <width s>: offset = the middle, amp = half of high - low
+    if (n != 4) { fail("usage: fg pulse <Hz> <Vhigh> <Vlow> <width s>"); return; }
+    if (a[0] <= 0 || a[0] > TICK_HZ / 2) { fail("frequency out of range"); return; }
+    if (a[3] < 0 || a[3] * a[0] > 1.0f) { fail("width out of range (0 - one period)"); return; }
+    uint32_t inc = (uint32_t)((double)a[0] * 4294967296.0 / TICK_HZ);
+    fgFreqHz = (float)((double)inc * TICK_HZ / 4294967296.0);
+    double frac = (double)a[3] * fgFreqHz;
+    uint32_t pp = (frac >= 1.0) ? 0xFFFFFFFFu : (uint32_t)(frac * 4294967296.0);
+    fgWidthS = (float)a[3];
+    fgAmpV = (a[1] - a[2]) / 2;
+    fgOffsetV = (a[1] + a[2]) / 2;
+    noInterrupts();
+    fgWave = WAVE_PULSE;
+    fgPulsePhase = pp;
+    fgIncrement = inc;
+    interrupts();
   } else {
     uint8_t wave;
     if (!strcasecmp(w, "sine")) wave = WAVE_SINE;

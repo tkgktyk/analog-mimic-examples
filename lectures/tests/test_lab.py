@@ -31,6 +31,8 @@ def test_fg(fake):
     assert lab.fg.square(50, 0.5, 2.0)["offset"] == 2.0
     assert lab.fg.dc(1.25)["wave"] == "dc"
     assert fake[0].sent[-1] == "fg dc 1.25"
+    assert lab.fg.pulse(1, 4.5, 0.5, 0.01)["offset"] == 2.5
+    assert fake[0].sent[-1] == "fg pulse 1 4.5 0.5 0.01"
 
 
 def test_mimic_commands(fake):

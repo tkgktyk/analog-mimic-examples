@@ -265,6 +265,11 @@ class FunctionGenerator:
     def triangle(self, freq: float, amp: float, offset: float | None = None) -> dict:
         return self._set("triangle", freq, amp, *([] if offset is None else [offset]))
 
+    def pulse(self, freq: float, high: float, low: float, width: float) -> dict:
+        """A trigger pulse: low for width (s) at the start of every period, high otherwise
+        (sketch 0.1.7 or later). A capture with sync starts at the pulse."""
+        return self._set("pulse", freq, high, low, width)
+
     def dc(self, volts: float) -> dict:
         return self._set("dc", volts)
 
