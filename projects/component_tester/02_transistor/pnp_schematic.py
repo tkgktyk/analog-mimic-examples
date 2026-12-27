@@ -53,6 +53,6 @@ with setup_drawing(show=False) as d:
     d.add(elm.Line().at(uno.A1).tox(nb[0]))
     d.add(elm.Line().toy(yb))
 
-    out = pathlib.Path(__file__).with_name("schematic_pnp.svg")
+    out = pathlib.Path(__file__).with_name("pnp_schematic.svg")
     d.save(str(out))
 print("wrote", out)
