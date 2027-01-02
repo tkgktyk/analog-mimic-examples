@@ -15,7 +15,7 @@
 
 - Arduino **UNO R4 Minima**(推奨)。UNO R4 WiFiは対応を想定していますが未確認です。**UNO R3では動きません**(DACがないため)。
 - Analog Mimic(MIMIC01、ファームfw-20261125以降)
-- Arduino IDEと、ライブラリマネージャの**AnalogMimic 0.2.1以降**
+- Arduino IDEと、ライブラリマネージャの**AnalogMimic 0.3.1以降**(講義の測定器のスケッチMimicLabは、このライブラリのスケッチ例に入っています)
 
 講義の始め方(Pythonの準備、測定器のスケッチの書きこみ、結線)は[`lectures/README.md`](lectures/README.md)にあります。機材がなくても、GitHubでノートブックを開けば、説明と実機で測った結果のグラフを読めます。
 
@@ -36,7 +36,7 @@ API examples (demos) of the module are in the `examples/` of the Arduino library
 
 - Arduino **UNO R4 Minima** (recommended). The UNO R4 WiFi should work but is not tested yet. **The UNO R3 does not work** (no DAC).
 - Analog Mimic (MIMIC01, firmware fw-20261125 or later)
-- Arduino IDE and **AnalogMimic 0.2.1 or later** from the Library Manager
+- Arduino IDE and **AnalogMimic 0.3.1 or later** from the Library Manager (the instrument sketch of the lectures, MimicLab, is one of its examples)
 
 How to start the lectures (Python, the instrument sketch, the wiring): [`lectures/README.md`](lectures/README.md). The notebooks can be read on GitHub without the hardware, with the graphs measured on hardware.
 

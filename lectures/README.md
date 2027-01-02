@@ -40,8 +40,8 @@ Mimicは、6ピン側をブレッドボードに挿して立てて使います�
 
 ### 1. 測定器のスケッチを書き込む(最初の1回だけ)
 
-1. Arduino IDEのLibrary Managerで**AnalogMimic**(0.2.1以降)を入れる。
-2. [`firmware/MimicLab/MimicLab.ino`](firmware/MimicLab/)を開いてUNO R4に書き込む。
+1. Arduino IDEのLibrary Managerで**AnalogMimic**(0.3.1以降)を入れる。
+2. 「ファイル → スケッチ例 → AnalogMimic → 03.Tools → MimicLab」を開いて、UNO R4に書き込む。
 
 ### 2. Pythonの環境を作る
 
